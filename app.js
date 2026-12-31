@@ -12,9 +12,19 @@
     { id: "N5", label: "N5", enabled: false, url: "./data/n5.json", sampleUrl: "./data/n5_sample.json" },
   ];
 
+const PAGE_SIZE = 100;
+
+  const STATUS_META = {
+    new: { label: "未學", cls: "is-new" },
+    learning: { label: "不熟", cls: "is-learning" },
+    familiar: { label: "略懂", cls: "is-familiar" },
+    mastered: { label: "已掌握", cls: "is-mastered" },
+  };
+
   const STORAGE_KEYS = {
     theme: "jlpt_vocab_theme",
     progress: "jlpt_vocab_progress_v1",
+    readingBookmarks: "jlpt_vocab_reading_bookmarks_v1",
     prefs: "jlpt_vocab_prefs_v2",
     daily: "jlpt_vocab_daily_v2", // 只存 { date: "YYYY-MM-DD", goal: number, ids: string[] }
     errata: "jlpt_vocab_errata_v1",
@@ -36,22 +46,26 @@
   // 狀態
   // ==========================================================================
   const state = {
+    view: "home", // "home" | "list" | "detail"
     activeLevel: "N1",
     dataSourceType: "official", // "official" | "sample"
     dataSourceUrl: "./data/n1.json",
     allCards: [],
+    cardIndexMap: new Map(), // card.id -> 1-based 原始序號
     filteredCards: [],
+    currentPage: 1,
     currentIndex: 0,
-    isFlipped: false,
-    filter: "all", // all | learning | new | mastered | bookmarked
-    progress: {}, // { [id]: { status: "new"|"learning"|"mastered", bookmarked: boolean, updatedAt: number } }
+    filter: "all", // all | learning | familiar | new | mastered | bookmarked
+    searchQuery: "",
+    searchTimer: null,
+    progress: {}, // { [id]: { status: "new"|"learning"|"familiar"|"mastered", bookmarked: boolean, updatedAt: number } }
+    readingBookmarks: {}, // { [levelId]: cardId }
     prefs: { ...DEFAULT_PREFS },
     daily: { date: getTodayKey(), goal: 20, ids: [] },
     errata: [],
-    autoplayActive: false,
-    autoplayToken: 0,
-    autoplayTimer: null,
+    audioToken: 0,
     activeAudioEl: null,
+    activeStatusCardId: null,
     touchStart: null,
     swipeTriggered: false,
   };
@@ -60,12 +74,17 @@
   // DOM 參照
   // ==========================================================================
   const el = {
+    appShell: document.querySelector(".app-shell"),
+    appFooter: document.querySelector(".app-footer"),
+    homeView: document.getElementById("homeView"),
+    listView: document.getElementById("listView"),
+    detailView: document.getElementById("detailView"),
+
     metaThemeColor: document.getElementById("metaThemeColor"),
     dataSourceBadge: document.getElementById("dataSourceBadge"),
     btnThemeToggle: document.getElementById("btnThemeToggle"),
     themeIcon: document.getElementById("themeIcon"),
     btnOpenSettings: document.getElementById("btnOpenSettings"),
-    levelTabs: document.getElementById("levelTabs"),
 
     dailyCountText: document.getElementById("dailyCountText"),
     dailyProgressBar: document.getElementById("dailyProgressBar"),
@@ -75,6 +94,12 @@
     noticeBanner: document.getElementById("noticeBanner"),
     noticeText: document.getElementById("noticeText"),
     noticeActions: document.getElementById("noticeActions"),
+    homeLevelGrid: document.getElementById("homeLevelGrid"),
+
+    btnBackHome: document.getElementById("btnBackHome"),
+    listLevelTitle: document.getElementById("listLevelTitle"),
+    searchInput: document.getElementById("searchInput"),
+    btnQuizMode: document.getElementById("btnQuizMode"),
 
     filterGroup: document.getElementById("filterGroup"),
     countAll: document.getElementById("countAll"),
@@ -83,32 +108,35 @@
     countNew: document.getElementById("countNew"),
     countMastered: document.getElementById("countMastered"),
     countBookmarked: document.getElementById("countBookmarked"),
-    toggleAutoplay: document.getElementById("toggleAutoplay"),
 
-    cardIndexText: document.getElementById("cardIndexText"),
-    btnShuffle: document.getElementById("btnShuffle"),
+    bookmarkJumpBar: document.getElementById("bookmarkJumpBar"),
+    btnJumpBookmark: document.getElementById("btnJumpBookmark"),
+    listResultMeta: document.getElementById("listResultMeta"),
+    paginationTop: document.getElementById("paginationTop"),
+    listEmptyState: document.getElementById("listEmptyState"),
+    listEmptyTitle: document.getElementById("listEmptyTitle"),
+    listEmptyDesc: document.getElementById("listEmptyDesc"),
+    btnResetFilter: document.getElementById("btnResetFilter"),
+    wordList: document.getElementById("wordList"),
+    paginationBottom: document.getElementById("paginationBottom"),
+
+    btnBackToList: document.getElementById("btnBackToList"),
+    detailIndexText: document.getElementById("detailIndexText"),
     btnErrata: document.getElementById("btnErrata"),
 
     cardStage: document.getElementById("cardStage"),
-    emptyState: document.getElementById("emptyState"),
-    emptyTitle: document.getElementById("emptyTitle"),
-    emptyDesc: document.getElementById("emptyDesc"),
-    btnResetFilter: document.getElementById("btnResetFilter"),
+    detailEmptyState: document.getElementById("detailEmptyState"),
+    detailEmptyTitle: document.getElementById("detailEmptyTitle"),
+    detailEmptyDesc: document.getElementById("detailEmptyDesc"),
+    btnDetailResetFilter: document.getElementById("btnDetailResetFilter"),
 
     flashcard: document.getElementById("flashcard"),
-    cardFront: document.getElementById("cardFront"),
     cardBack: document.getElementById("cardBack"),
-    frontBadges: document.getElementById("frontBadges"),
-    btnBookmark: document.getElementById("btnBookmark"),
-    btnBookmarkBack: document.getElementById("btnBookmarkBack"),
-    wordMain: document.getElementById("wordMain"),
-    wordPos: document.getElementById("wordPos"),
-    btnPlayWord: document.getElementById("btnPlayWord"),
-
     backWord: document.getElementById("backWord"),
     backLevelBadge: document.getElementById("backLevelBadge"),
     backPos: document.getElementById("backPos"),
     btnPlayWordBack: document.getElementById("btnPlayWordBack"),
+    btnBookmarkBack: document.getElementById("btnBookmarkBack"),
     meaningZh: document.getElementById("meaningZh"),
     btnPlayExample: document.getElementById("btnPlayExample"),
     exampleJa: document.getElementById("exampleJa"),
@@ -120,10 +148,8 @@
     confusablesBlock: document.getElementById("confusablesBlock"),
     confusableText: document.getElementById("confusableText"),
 
-    btnPrev: document.getElementById("btnPrev"),
-    btnFlip: document.getElementById("btnFlip"),
-    btnNext: document.getElementById("btnNext"),
-    statusBtns: Array.from(document.querySelectorAll(".status-btn")),
+    statusBtns: Array.from(document.querySelectorAll("#detailView .status-btn")),
+    statusPopover: document.getElementById("statusPopover"),
 
     settingsModal: document.getElementById("settingsModal"),
     btnCloseSettings: document.getElementById("btnCloseSettings"),
@@ -491,6 +517,11 @@
     }
 
     const savedErrata = safeParse(localStorage.getItem(STORAGE_KEYS.errata), []);
+    const savedBookmarks = safeParse(localStorage.getItem(STORAGE_KEYS.readingBookmarks), {});
+    state.readingBookmarks =
+      savedBookmarks && typeof savedBookmarks === "object" && !Array.isArray(savedBookmarks)
+        ? savedBookmarks
+        : {};
     state.errata = Array.isArray(savedErrata) ? savedErrata : [];
   }
 
@@ -508,6 +539,15 @@
 
   function saveErrata() {
     localStorage.setItem(STORAGE_KEYS.errata, JSON.stringify(state.errata));
+  }
+  function saveReadingBookmarks() {
+    localStorage.setItem(STORAGE_KEYS.readingBookmarks, JSON.stringify(state.readingBookmarks));
+  }
+
+  function getCrossLevelLabel(card) {
+    if (!card || !Array.isArray(card.levels)) return "";
+    const others = Array.from(new Set(card.levels.filter((lv) => lv && lv !== state.activeLevel)));
+    return others.length ? `跨${others.join("/")}` : "";
   }
 
   function ensureDailyFresh() {
@@ -549,7 +589,7 @@
     };
   }
 
-  function setCardStatus(id, status) {
+function setCardStatus(id, status, { syncDetail = true } = {}) {
     const prev = getCardRecord(id);
     state.progress[id] = {
       ...prev,
@@ -559,10 +599,11 @@
     saveProgress();
     syncDailyCountForStatus(id, status);
     updateCounts();
-    renderStatusButtons();
+    renderLevelCards();
+    if (syncDetail) renderStatusButtons();
   }
 
-  function toggleBookmark(id) {
+  function toggleBookmark(id, { fromList = false } = {}) {
     const prev = getCardRecord(id);
     const nextBookmarked = !prev.bookmarked;
     state.progress[id] = {
@@ -575,8 +616,26 @@
     renderBookmarkButtons();
     showToast(nextBookmarked ? "已加入收藏／錯題本" : "已移除收藏");
     if (state.filter === "bookmarked" && !nextBookmarked) {
-      applyFilter();
+      applyFilter({ keepPosition: !fromList, preservePage: fromList });
+      if (state.view === "list") renderList();
+      else if (state.view === "detail") renderDetailCard();
     }
+    return nextBookmarked;
+  }
+
+  function toggleReadingBookmark(cardId) {
+    if (state.readingBookmarks[state.activeLevel] === cardId) {
+      delete state.readingBookmarks[state.activeLevel];
+      showToast("已取消閱讀書籤");
+    } else {
+      state.readingBookmarks[state.activeLevel] = cardId;
+      const origNum = state.cardIndexMap.get(cardId);
+      showToast(origNum ? `已設為閱讀書籤 #${origNum}` : "已設為閱讀書籤");
+    }
+    saveReadingBookmarks();
+    syncListBookmarkUI();
+    renderBookmarkJumpBar();
+    renderLevelCards();
   }
 
   let toastTimer = null;
@@ -621,12 +680,8 @@
   // ==========================================================================
   // 音訊朗讀與自動連播（固定 1.0x）
   // ==========================================================================
-  function stopAllAudio() {
-    state.autoplayToken += 1;
-    if (state.autoplayTimer) {
-      clearTimeout(state.autoplayTimer);
-      state.autoplayTimer = null;
-    }
+function stopAllAudio() {
+    state.audioToken += 1;
     if (state.activeAudioEl) {
       try {
         state.activeAudioEl.pause();
@@ -645,22 +700,15 @@
     }
   }
 
-  function stopAutoplay() {
-    state.autoplayActive = false;
-    stopAllAudio();
-    el.toggleAutoplay.setAttribute("aria-pressed", "false");
-    el.toggleAutoplay.textContent = "▶ 自動連播";
-  }
-
   function playAudioOrTTS(audioUrl, fallbackText, token) {
     return new Promise((resolve) => {
-      if (token !== state.autoplayToken) {
+      if (token !== state.audioToken) {
         resolve(false);
         return;
       }
 
       const playTTS = () => {
-        if (token !== state.autoplayToken) {
+        if (token !== state.audioToken) {
           resolve(false);
           return;
         }
@@ -708,95 +756,18 @@
     });
   }
 
-  function waitMs(ms, token) {
-    return new Promise((resolve) => {
-      if (token !== state.autoplayToken) {
-        resolve(false);
-        return;
-      }
-      state.autoplayTimer = setTimeout(() => {
-        state.autoplayTimer = null;
-        resolve(token === state.autoplayToken);
-      }, ms);
-    });
-  }
-
-  function speakCurrentWord() {
-    const card = getCurrentCard();
+  function speakWord(card) {
     if (!card) return;
     stopAllAudio();
-    const token = state.autoplayToken;
     // 防誤讀規則：單字朗讀強制送讀純假名 reading，而非漢字 word
-    playAudioOrTTS(card.audio_word_url, card.reading, token);
+    playAudioOrTTS(card.audio_word_url, card.reading, state.audioToken);
   }
 
-  function speakCurrentExample() {
-    const card = getCurrentCard();
+  function speakExample(card) {
     if (!card) return;
     stopAllAudio();
-    const token = state.autoplayToken;
     // 例句朗讀強制送 example_ja 無括號原文
-    playAudioOrTTS(card.audio_example_url, card.example_ja, token);
-  }
-
-  async function runAutoplayLoop() {
-    const token = state.autoplayToken;
-    while (state.autoplayActive && token === state.autoplayToken) {
-      const card = getCurrentCard();
-      if (!card) {
-        stopAutoplay();
-        break;
-      }
-
-      state.isFlipped = false;
-      renderCardFace();
-
-      // 1. 朗讀單字（強制 reading）
-      await playAudioOrTTS(card.audio_word_url, card.reading, token);
-      if (!state.autoplayActive || token !== state.autoplayToken) break;
-
-      // 2. 短暫停頓
-      const ok1 = await waitMs(700, token);
-      if (!ok1 || !state.autoplayActive) break;
-
-      // 3. 自動翻面並朗讀例句（example_ja 原文；不計入今日目標）
-      state.isFlipped = true;
-      renderCardFace();
-
-      await playAudioOrTTS(card.audio_example_url, card.example_ja, token);
-      if (!state.autoplayActive || token !== state.autoplayToken) break;
-
-      // 4. 停頓後跳下一張
-      const ok2 = await waitMs(1200, token);
-      if (!ok2 || !state.autoplayActive) break;
-
-      if (state.filteredCards.length <= 1) {
-        stopAutoplay();
-        showToast("已播完目前清單");
-        break;
-      }
-
-      state.currentIndex = (state.currentIndex + 1) % state.filteredCards.length;
-      state.isFlipped = false;
-      renderCard();
-    }
-  }
-
-  function toggleAutoplay() {
-    if (state.autoplayActive) {
-      stopAutoplay();
-      showToast("已停止自動連播");
-      return;
-    }
-    if (!getCurrentCard()) {
-      showToast("目前沒有可播放的單字");
-      return;
-    }
-    stopAllAudio();
-    state.autoplayActive = true;
-    el.toggleAutoplay.setAttribute("aria-pressed", "true");
-    el.toggleAutoplay.textContent = "⏹ 停止連播";
-    runAutoplayLoop();
+    playAudioOrTTS(card.audio_example_url, card.example_ja, state.audioToken);
   }
 
   // ==========================================================================
@@ -839,7 +810,7 @@
   }
 
   async function loadLevelData(levelId, { forceSample = false } = {}) {
-    stopAutoplay();
+    stopAllAudio();
     const levelCfg = LEVELS.find((lv) => lv.id === levelId) || LEVELS[0];
     state.activeLevel = levelCfg.id;
 
@@ -849,6 +820,7 @@
     try {
       const data = await fetchJsonArray(targetUrl);
       state.allCards = data;
+      state.cardIndexMap = new Map(data.map((card, idx) => [card.id, idx + 1]));
       state.dataSourceType = forceSample ? "sample" : "official";
       state.dataSourceUrl = targetUrl;
       state.prefs.preferSample = forceSample;
@@ -871,6 +843,7 @@
     } catch (err) {
       state.allCards = [];
       state.filteredCards = [];
+      state.cardIndexMap = new Map();
       state.dataSourceUrl = targetUrl;
       el.dataSourceBadge.textContent = `${levelCfg.id} 尚未載入`;
 
@@ -891,7 +864,11 @@
 
       updateDataSourceLabel();
       updateCounts();
-      renderCard();
+      applyFilter();
+      renderLevelCards();
+      if (state.view === "list") renderList();
+      else if (state.view === "detail") renderDetailCard();
+      renderErrataList();
     }
   }
 
@@ -907,24 +884,92 @@
   // ==========================================================================
   // 篩選與渲染
   // ==========================================================================
-  function renderLevelTabs() {
-    el.levelTabs.innerHTML = "";
+  function switchView(view) {
+    state.view = view;
+    closeStatusPopover();
+    el.homeView.hidden = view !== "home";
+    el.listView.hidden = view !== "list";
+    el.detailView.hidden = view !== "detail";
+    el.appFooter.hidden = view === "detail";
+    el.appShell.classList.toggle("is-detail-mode", view === "detail");
+    window.scrollTo(0, 0);
+  }
+
+  function renderLevelCards() {
+    el.homeLevelGrid.innerHTML = "";
     for (const lv of LEVELS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "level-tab" + (lv.id === state.activeLevel ? " active" : "");
-      btn.disabled = !lv.enabled;
-      btn.textContent = lv.label;
+      const cardBtn = document.createElement("button");
+      cardBtn.type = "button";
+      cardBtn.className = "home-level-card" + (lv.enabled ? " is-enabled" : " is-disabled");
+      cardBtn.disabled = !lv.enabled;
+
+      const top = document.createElement("div");
+      top.className = "home-level-top";
+      const title = document.createElement("span");
+      title.className = "home-level-title";
+      title.textContent = lv.label;
+      top.appendChild(title);
+
       if (!lv.enabled) {
         const tag = document.createElement("span");
-        tag.className = "level-tab-tag";
+        tag.className = "home-level-badge";
         tag.textContent = "準備中";
-        btn.appendChild(document.createTextNode(" "));
-        btn.appendChild(tag);
+        top.appendChild(tag);
+        cardBtn.appendChild(top);
+
+        const hint = document.createElement("div");
+        hint.className = "home-level-meta";
+        hint.textContent = "字庫整理中";
+        cardBtn.appendChild(hint);
       } else {
-        btn.addEventListener("click", () => loadLevelData(lv.id));
+        const loaded = lv.id === state.activeLevel && state.allCards.length > 0;
+        const total = loaded ? state.allCards.length : 0;
+        let mastered = 0;
+        if (loaded) {
+          for (const c of state.allCards) {
+            if (getCardRecord(c.id).status === "mastered") mastered += 1;
+          }
+        }
+        const pct = total ? Math.round((mastered / total) * 100) : 0;
+        const bookmarkId = state.readingBookmarks[lv.id];
+        const bookmarkNum = loaded && bookmarkId ? state.cardIndexMap.get(bookmarkId) : null;
+
+        const badge = document.createElement("span");
+        badge.className = "home-level-badge is-ready";
+        badge.textContent = loaded ? `${total} 字` : "載入中";
+        top.appendChild(badge);
+        cardBtn.appendChild(top);
+
+        const stats = document.createElement("div");
+        stats.className = "home-level-meta";
+        stats.textContent = loaded ? `已掌握 ${mastered} / ${total}（${pct}%）` : "正在讀取字庫...";
+        cardBtn.appendChild(stats);
+
+        const track = document.createElement("div");
+        track.className = "progress-track home-level-progress";
+        const fill = document.createElement("div");
+        fill.className = "progress-fill is-mastered";
+        fill.style.width = `${pct}%`;
+        track.appendChild(fill);
+        cardBtn.appendChild(track);
+
+        const bm = document.createElement("div");
+        bm.className = "home-level-bookmark";
+        bm.textContent = bookmarkNum ? `🔖 上次書籤 #${bookmarkNum}` : "🔖 尚未設定書籤";
+        cardBtn.appendChild(bm);
+
+        cardBtn.addEventListener("click", () => {
+          if (lv.id === state.activeLevel && state.allCards.length === 0) {
+            showToast("尚未載入字庫，請先在上方切換示範字庫");
+            return;
+          }
+          el.listLevelTitle.textContent = lv.label;
+          switchView("list");
+          renderList();
+        });
       }
-      el.levelTabs.appendChild(btn);
+
+      el.homeLevelGrid.appendChild(cardBtn);
     }
   }
 
@@ -965,39 +1010,62 @@
     el.countFamiliar.textContent = String(familiar);
   }
 
-  function applyFilter() {
-    stopAutoplay();
-    const currentId = getCurrentCard()?.id;
+  function applyFilter({ keepPosition = false, preservePage = false } = {}) {
+    stopAllAudio();
+    const prevId = getCurrentCard()?.id;
+    const prevIdx = state.currentIndex;
+    const q = state.searchQuery.trim().toLowerCase();
 
     state.filteredCards = state.allCards.filter((card) => {
       const rec = getCardRecord(card.id);
+      let statusOk = true;
       switch (state.filter) {
         case "learning":
-          return rec.status === "learning";
+          statusOk = rec.status === "learning";
+          break;
         case "new":
-          return rec.status === "new";
+          statusOk = rec.status === "new";
+          break;
         case "familiar":
-          return rec.status === "familiar";  
+          statusOk = rec.status === "familiar";
+          break;
         case "mastered":
-          return rec.status === "mastered";
+          statusOk = rec.status === "mastered";
+          break;
         case "bookmarked":
-          return rec.bookmarked;
+          statusOk = rec.bookmarked;
+          break;
         default:
-          return true;
+          statusOk = true;
       }
+      if (!statusOk) return false;
+      if (!q) return true;
+      const fields = [card.word, card.reading, card.furigana, card.meaning_zh];
+      return fields.some((f) => typeof f === "string" && f.toLowerCase().includes(q));
     });
 
-    const keepIdx = currentId
-      ? state.filteredCards.findIndex((c) => c.id === currentId)
-      : -1;
-    state.currentIndex = keepIdx >= 0 ? keepIdx : 0;
-    state.isFlipped = false;
+    if (keepPosition) {
+      const keepIdx = prevId ? state.filteredCards.findIndex((c) => c.id === prevId) : -1;
+      state.currentIndex =
+        keepIdx >= 0 ? keepIdx : Math.min(prevIdx, Math.max(0, state.filteredCards.length - 1));
+      state.currentPage = Math.floor(state.currentIndex / PAGE_SIZE) + 1;
+    } else {
+      const totalPages = Math.max(1, Math.ceil(state.filteredCards.length / PAGE_SIZE));
+      if (preservePage) {
+        state.currentPage = Math.min(Math.max(1, state.currentPage), totalPages);
+      } else {
+        state.currentPage = 1;
+      }
+      state.currentIndex = Math.min(
+        (state.currentPage - 1) * PAGE_SIZE,
+        Math.max(0, state.filteredCards.length - 1)
+      );
+    }
 
     for (const pill of el.filterGroup.querySelectorAll(".pill")) {
       pill.classList.toggle("active", pill.dataset.filter === state.filter);
     }
-
-    renderCard();
+    renderBookmarkJumpBar();
   }
 
   function getCurrentCard() {
@@ -1011,10 +1079,8 @@
   function renderBookmarkButtons() {
     const card = getCurrentCard();
     const bookmarked = card ? getCardRecord(card.id).bookmarked : false;
-    for (const btn of [el.btnBookmark, el.btnBookmarkBack]) {
-      btn.setAttribute("aria-pressed", String(bookmarked));
-      btn.textContent = bookmarked ? "★" : "☆";
-    }
+    el.btnBookmarkBack.setAttribute("aria-pressed", String(bookmarked));
+    el.btnBookmarkBack.textContent = bookmarked ? "★" : "☆";
   }
 
   function renderStatusButtons() {
@@ -1026,10 +1092,329 @@
     }
   }
 
-  function renderCardFace() {
-    el.cardFront.hidden = state.isFlipped;
-    el.cardBack.hidden = !state.isFlipped;
-    el.btnFlip.textContent = state.isFlipped ? "翻回正面" : "翻面查看";
+  function renderBookmarkJumpBar() {
+    const targetId = state.readingBookmarks[state.activeLevel];
+    const origNum = targetId ? state.cardIndexMap.get(targetId) : null;
+    if (!origNum) {
+      el.bookmarkJumpBar.hidden = true;
+      return;
+    }
+    el.btnJumpBookmark.textContent = `🔖 跳到書籤 #${origNum}`;
+    el.bookmarkJumpBar.hidden = false;
+  }
+
+  function syncListBookmarkUI() {
+    const activeBmId = state.readingBookmarks[state.activeLevel] || null;
+    for (const btn of el.wordList.querySelectorAll(".row-bookmark-btn")) {
+      const isMarked = btn.dataset.cardId === activeBmId;
+      btn.setAttribute("aria-pressed", String(isMarked));
+      btn.title = isMarked ? "取消閱讀書籤" : "設為閱讀書籤";
+    }
+  }
+
+  function scrollToCardInList(cardId, { highlight = false } = {}) {
+    for (const row of el.wordList.children) {
+      if (row.dataset.cardId === cardId) {
+        row.scrollIntoView({ behavior: highlight ? "smooth" : "auto", block: "center" });
+        if (highlight) {
+          row.classList.remove("is-bookmark-flash");
+          void row.offsetWidth;
+          row.classList.add("is-bookmark-flash");
+          setTimeout(() => row.classList.remove("is-bookmark-flash"), 2200);
+        }
+        return;
+      }
+    }
+  }
+
+  function jumpToReadingBookmark() {
+    const targetId = state.readingBookmarks[state.activeLevel];
+    if (!targetId || !state.cardIndexMap.has(targetId)) return;
+    closeStatusPopover();
+    state.filter = "all";
+    state.searchQuery = "";
+    el.searchInput.value = "";
+    applyFilter({ keepPosition: false, preservePage: false });
+
+    const idx = state.filteredCards.findIndex((c) => c.id === targetId);
+    if (idx === -1) return;
+    state.currentIndex = idx;
+    state.currentPage = Math.floor(idx / PAGE_SIZE) + 1;
+    renderList();
+    requestAnimationFrame(() => scrollToCardInList(targetId, { highlight: true }));
+  }
+
+  function renderPaginationBar(container, totalItems, currentPage, totalPages) {
+    container.textContent = "";
+    if (totalItems === 0) {
+      container.hidden = true;
+      return;
+    }
+    container.hidden = false;
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "secondary-btn btn-sm";
+    prevBtn.textContent = "‹ 上一頁";
+    prevBtn.disabled = currentPage <= 1;
+    prevBtn.addEventListener("click", () => {
+      if (state.currentPage <= 1) return;
+      closeStatusPopover();
+      state.currentPage -= 1;
+      state.currentIndex = (state.currentPage - 1) * PAGE_SIZE;
+      renderList();
+      window.scrollTo(0, 0);
+    });
+
+    const select = document.createElement("select");
+    select.className = "page-select";
+    select.setAttribute("aria-label", "切換頁數");
+    for (let p = 1; p <= totalPages; p += 1) {
+      const opt = document.createElement("option");
+      opt.value = String(p);
+      opt.textContent = `第 ${p} / ${totalPages} 頁`;
+      if (p === currentPage) opt.selected = true;
+      select.appendChild(opt);
+    }
+    select.addEventListener("change", () => {
+      closeStatusPopover();
+      state.currentPage = Number(select.value) || 1;
+      state.currentIndex = (state.currentPage - 1) * PAGE_SIZE;
+      renderList();
+      window.scrollTo(0, 0);
+    });
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "secondary-btn btn-sm";
+    nextBtn.textContent = "下一頁 ›";
+    nextBtn.disabled = currentPage >= totalPages;
+    nextBtn.addEventListener("click", () => {
+      if (state.currentPage >= totalPages) return;
+      closeStatusPopover();
+      state.currentPage += 1;
+      state.currentIndex = (state.currentPage - 1) * PAGE_SIZE;
+      renderList();
+      window.scrollTo(0, 0);
+    });
+
+    container.append(prevBtn, select, nextBtn);
+  }
+
+  function applyStatusCircleUI(btn, status) {
+    const meta = STATUS_META[status] || STATUS_META.new;
+    btn.className = `status-circle-btn ${meta.cls}`;
+    btn.setAttribute("aria-label", `記憶狀態：${meta.label}，點擊切換`);
+    btn.title = `狀態：${meta.label}`;
+  }
+
+  function openStatusPopover(anchorBtn, cardId) {
+    if (state.activeStatusCardId === cardId && !el.statusPopover.hidden) {
+      closeStatusPopover();
+      return;
+    }
+    state.activeStatusCardId = cardId;
+    const curStatus = getCardRecord(cardId).status;
+    for (const item of el.statusPopover.querySelectorAll(".status-popover-item")) {
+      item.classList.toggle("active", item.dataset.popoverStatus === curStatus);
+    }
+    el.statusPopover.hidden = false;
+    const rect = anchorBtn.getBoundingClientRect();
+    const popW = el.statusPopover.offsetWidth;
+    const popH = el.statusPopover.offsetHeight;
+    const left = Math.min(Math.max(8, rect.right - popW), window.innerWidth - popW - 8);
+    let top = rect.bottom + 6;
+    if (top + popH > window.innerHeight - 10) {
+      top = Math.max(8, rect.top - popH - 6);
+    }
+    el.statusPopover.style.left = `${left}px`;
+    el.statusPopover.style.top = `${top}px`;
+  }
+
+  function closeStatusPopover() {
+    el.statusPopover.hidden = true;
+    state.activeStatusCardId = null;
+  }
+
+  function renderList() {
+    closeStatusPopover();
+    const total = state.filteredCards.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    state.currentPage = Math.min(Math.max(1, state.currentPage), totalPages);
+    el.listLevelTitle.textContent = state.activeLevel;
+    el.listResultMeta.textContent = `共 ${total} 字`;
+    renderBookmarkJumpBar();
+
+    el.wordList.textContent = "";
+    renderPaginationBar(el.paginationTop, total, state.currentPage, totalPages);
+    renderPaginationBar(el.paginationBottom, total, state.currentPage, totalPages);
+
+    if (!total) {
+      el.listEmptyState.hidden = false;
+      el.btnQuizMode.disabled = true;
+      if (state.allCards.length === 0) {
+        el.listEmptyTitle.textContent = "尚未載入單字資料";
+        el.listEmptyDesc.textContent = "請先返回首頁載入正式字庫或示範字庫。";
+        el.btnResetFilter.hidden = true;
+      } else {
+        el.listEmptyTitle.textContent = "目前條件沒有符合的單字";
+        el.listEmptyDesc.textContent = "請調整搜尋關鍵字或記憶狀態篩選。";
+        el.btnResetFilter.hidden = false;
+      }
+      return;
+    }
+
+    el.listEmptyState.hidden = true;
+    el.btnQuizMode.disabled = false;
+
+    const start = (state.currentPage - 1) * PAGE_SIZE;
+    const slice = state.filteredCards.slice(start, start + PAGE_SIZE);
+    const activeBmId = state.readingBookmarks[state.activeLevel] || null;
+    const frag = document.createDocumentFragment();
+
+    for (const card of slice) {
+      const rec = getCardRecord(card.id);
+      const origNum = state.cardIndexMap.get(card.id) || 0;
+      const crossLabel = getCrossLevelLabel(card);
+      const posLabel =
+        (typeof card.pos_zh === "string" && card.pos_zh.trim()) ||
+        (typeof card.pos === "string" ? card.pos.trim() : "");
+
+      const row = document.createElement("article");
+      row.className = "word-row";
+      row.dataset.cardId = card.id;
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        const selected = window.getSelection ? window.getSelection().toString() : "";
+        if (selected) return;
+        openDetailView(card.id);
+      });
+
+      // 頂行：序號 + 完整詞性 + 跨級標籤 ｜ ★收藏 + ○狀態 + 🔖書籤
+      const head = document.createElement("div");
+      head.className = "row-head";
+
+      const meta = document.createElement("div");
+      meta.className = "row-meta";
+      const numEl = document.createElement("span");
+      numEl.className = "row-index";
+      numEl.textContent = String(origNum);
+      meta.appendChild(numEl);
+      if (posLabel) {
+        const posEl = document.createElement("span");
+        posEl.className = "pos-tag row-pos";
+        posEl.textContent = posLabel;
+        meta.appendChild(posEl);
+      }
+      if (crossLabel) {
+        const lvEl = document.createElement("span");
+        lvEl.className = "level-badge cross-level row-cross";
+        lvEl.textContent = crossLabel;
+        meta.appendChild(lvEl);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "row-actions";
+
+      const starBtn = document.createElement("button");
+      starBtn.type = "button";
+      starBtn.className = "star-btn row-star-btn";
+      starBtn.setAttribute("aria-label", "收藏此單字");
+      starBtn.setAttribute("aria-pressed", String(rec.bookmarked));
+      starBtn.textContent = rec.bookmarked ? "★" : "☆";
+      starBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const next = toggleBookmark(card.id, { fromList: true });
+        starBtn.setAttribute("aria-pressed", String(next));
+        starBtn.textContent = next ? "★" : "☆";
+      });
+
+      const statusBtn = document.createElement("button");
+      statusBtn.type = "button";
+      statusBtn.dataset.cardId = card.id;
+      applyStatusCircleUI(statusBtn, rec.status);
+      statusBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openStatusPopover(statusBtn, card.id);
+      });
+
+      const bmBtn = document.createElement("button");
+      bmBtn.type = "button";
+      bmBtn.className = "row-bookmark-btn";
+      bmBtn.dataset.cardId = card.id;
+      const isBm = card.id === activeBmId;
+      bmBtn.setAttribute("aria-pressed", String(isBm));
+      bmBtn.title = isBm ? "取消閱讀書籤" : "設為閱讀書籤";
+      bmBtn.textContent = "🔖";
+      bmBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleReadingBookmark(card.id);
+      });
+
+      actions.append(starBtn, statusBtn, bmBtn);
+      head.append(meta, actions);
+
+      // 單字 + 振假名 + 發音
+      const wordLine = document.createElement("div");
+      wordLine.className = "row-word-line";
+      const wordEl = document.createElement("div");
+      wordEl.className = "row-word";
+      renderRubyInto(wordEl, card.word_ruby, card.word || "—");
+      const wordAudioBtn = document.createElement("button");
+      wordAudioBtn.type = "button";
+      wordAudioBtn.className = "audio-btn audio-btn-icon";
+      wordAudioBtn.setAttribute("aria-label", "朗讀單字發音");
+      wordAudioBtn.textContent = "🔊";
+      wordAudioBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        speakWord(card);
+      });
+      wordLine.append(wordEl, wordAudioBtn);
+
+      // 中文釋義
+      const meaningEl = document.createElement("div");
+      meaningEl.className = "row-meaning";
+      meaningEl.textContent = card.meaning_zh || "—";
+
+      // 例句（日文 + 高亮 + 發音）＋ 例句中譯
+      const exampleWrap = document.createElement("div");
+      exampleWrap.className = "row-example";
+      const exampleTop = document.createElement("div");
+      exampleTop.className = "row-example-top";
+      const exampleJaEl = document.createElement("div");
+      exampleJaEl.className = "row-example-ja";
+      renderRubyInto(exampleJaEl, card.example_ja_ruby, card.example_ja || "—", buildTargetRegexes(card));
+      const exAudioBtn = document.createElement("button");
+      exAudioBtn.type = "button";
+      exAudioBtn.className = "audio-btn audio-btn-icon";
+      exAudioBtn.setAttribute("aria-label", "朗讀例句發音");
+      exAudioBtn.textContent = "🔊";
+      exAudioBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        speakExample(card);
+      });
+      exampleTop.append(exampleJaEl, exAudioBtn);
+
+      const exampleZhEl = document.createElement("div");
+      exampleZhEl.className = "row-example-zh";
+      exampleZhEl.textContent = card.example_zh || "—";
+      exampleWrap.append(exampleTop, exampleZhEl);
+
+      row.append(head, wordLine, meaningEl, exampleWrap);
+      frag.appendChild(row);
+    }
+
+    el.wordList.appendChild(frag);
+  }
+
+  function openDetailView(cardId) {
+    const idx = state.filteredCards.findIndex((c) => c.id === cardId);
+    if (idx === -1) return;
+    stopAllAudio();
+    state.currentIndex = idx;
+    state.currentPage = Math.floor(idx / PAGE_SIZE) + 1;
+    switchView("detail");
+    renderDetailCard();
   }
 
   function renderCollocations(rawCollocations, targetRegexes = null) {
@@ -1072,133 +1457,81 @@
     el.collocationsBlock.hidden = renderedCount === 0;
   }
 
-  function renderCard() {
+function renderDetailCard() {
     const card = getCurrentCard();
     if (!card) {
       el.flashcard.hidden = true;
-      el.emptyState.hidden = false;
-      el.cardIndexText.textContent = "0 / 0";
-      el.btnPrev.disabled = true;
-      el.btnNext.disabled = true;
-      el.btnFlip.disabled = true;
+      el.detailEmptyState.hidden = false;
+      el.detailIndexText.textContent = "0 / 0";
       el.btnErrata.disabled = true;
       renderStatusButtons();
-
-      if (state.allCards.length === 0) {
-        el.emptyTitle.textContent = "尚未載入單字資料";
-        el.emptyDesc.textContent = "請先在上方橫幅切換示範字庫，或產出 data/n1.json。";
-        el.btnResetFilter.hidden = true;
-      } else {
-        el.emptyTitle.textContent = "目前篩選條件沒有單字";
-        el.emptyDesc.textContent = "試著切換其他狀態篩選，或先標記幾個單字。";
-        el.btnResetFilter.hidden = false;
-      }
+      el.detailEmptyTitle.textContent =
+        state.allCards.length === 0 ? "尚未載入單字資料" : "目前篩選條件沒有單字了";
+      el.detailEmptyDesc.textContent =
+        state.allCards.length === 0
+          ? "請返回首頁載入正式字庫或示範字庫。"
+          : "可以清除條件檢視全部單字，或返回列表。";
+      el.btnDetailResetFilter.hidden = state.allCards.length === 0;
       return;
     }
 
     el.flashcard.hidden = false;
-    el.emptyState.hidden = true;
-    el.btnPrev.disabled = false;
-    el.btnNext.disabled = false;
-    el.btnFlip.disabled = false;
+    el.cardBack.hidden = false;
+    el.detailEmptyState.hidden = true;
     el.btnErrata.disabled = false;
-    el.cardIndexText.textContent = `${state.currentIndex + 1} / ${state.filteredCards.length}`;
 
-    // 跨級別標籤與中文詞性
-    const levels = Array.isArray(card.levels) && card.levels.length ? card.levels : [state.activeLevel];
-    const isCrossLevel = levels.length > 1;
-    const levelLabel = isCrossLevel ? `跨級 ${levels.join(" / ")}` : levels[0];
-    const posLabel = (typeof card.pos_zh === "string" && card.pos_zh.trim()) || (typeof card.pos === "string" ? card.pos.trim() : "");
+    const origNum = state.cardIndexMap.get(card.id) || state.currentIndex + 1;
+    el.detailIndexText.textContent =
+      state.filteredCards.length === state.allCards.length
+        ? `#${origNum} / ${state.allCards.length}`
+        : `#${origNum}（${state.currentIndex + 1} / ${state.filteredCards.length}）`;
 
-    // 正面
-    el.frontBadges.innerHTML = "";
-    const levelBadge = document.createElement("span");
-    levelBadge.className = "level-badge" + (isCrossLevel ? " cross-level" : "");
-    levelBadge.textContent = levelLabel;
-    el.frontBadges.appendChild(levelBadge);
+    const crossLabel = getCrossLevelLabel(card);
+    const posLabel =
+      (typeof card.pos_zh === "string" && card.pos_zh.trim()) ||
+      (typeof card.pos === "string" ? card.pos.trim() : "");
 
-    renderRubyInto(el.wordMain, card.word_ruby, card.word || "—");
-    el.wordPos.textContent = posLabel;
-    el.wordPos.hidden = !posLabel;
-
-    // 背面 1：單字本體（<ruby>）+ 跨級別標籤 + 中文詞性
+    // 1. 單字本體 + 跨級別標籤 + 中文詞性
     renderRubyInto(el.backWord, card.word_ruby, card.word || "—");
-    el.backLevelBadge.className = "level-badge" + (isCrossLevel ? " cross-level" : "");
-    el.backLevelBadge.textContent = levelLabel;
-    el.backLevelBadge.hidden = false;
+    el.backLevelBadge.className = "level-badge cross-level";
+    el.backLevelBadge.textContent = crossLabel;
+    el.backLevelBadge.hidden = !crossLabel;
     el.backPos.textContent = posLabel;
     el.backPos.hidden = !posLabel;
 
-    // 背面 2：釋義
+    // 2. 釋義
     el.meaningZh.textContent = card.meaning_zh || "—";
 
-    // 背面 3：例句（僅 2 行：含振假名日文句 + 中文翻譯，並高亮目標單字）
+    // 3. 例句（含振假名 + 目標單字高亮）
     const targetRegexes = buildTargetRegexes(card);
     renderRubyInto(el.exampleJa, card.example_ja_ruby, card.example_ja || "—", targetRegexes);
     el.exampleZh.textContent = card.example_zh || "—";
 
-    // 背面 4：核心語感
+    // 4. 核心語感
     const nuance = typeof card.core_nuance === "string" ? card.core_nuance.trim() : "";
-    if (nuance) {
-      el.coreNuanceText.textContent = nuance;
-      el.coreNuanceBlock.hidden = false;
-    } else {
-      el.coreNuanceText.textContent = "";
-      el.coreNuanceBlock.hidden = true;
-    }
+    el.coreNuanceText.textContent = nuance;
+    el.coreNuanceBlock.hidden = !nuance;
 
-    // 背面 5：常見搭配詞（1～3 個）
+    // 5. 常見搭配詞
     renderCollocations(card.collocations, targetRegexes);
 
-    // 背面 6：易混淆字（最底部，有值才顯示）
+    // 6. 易混淆字（最底部，有值才顯示）
     const confusable = typeof card.confusables === "string" ? card.confusables.trim() : "";
-    if (confusable) {
-      el.confusableText.textContent = confusable;
-      el.confusablesBlock.hidden = false;
-    } else {
-      el.confusableText.textContent = "";
-      el.confusablesBlock.hidden = true;
-    }
+    el.confusableText.textContent = confusable;
+    el.confusablesBlock.hidden = !confusable;
 
     renderBookmarkButtons();
     renderStatusButtons();
-    renderCardFace();
-  }
-
-  function flipCard() {
-    const card = getCurrentCard();
-    if (!card) return;
-    if (state.autoplayActive) stopAutoplay();
-    else stopAllAudio();
-
-    // 翻卡本身不計入今日目標
-    state.isFlipped = !state.isFlipped;
-    renderCardFace();
+    window.scrollTo(0, 0);
   }
 
   function goToOffset(delta) {
-    if (!state.filteredCards.length) return;
-    stopAutoplay();
+    if (state.view !== "detail" || !state.filteredCards.length) return;
+    stopAllAudio();
     const total = state.filteredCards.length;
     state.currentIndex = (state.currentIndex + delta + total) % total;
-    state.isFlipped = false;
-    renderCard();
-  }
-
-  function shuffleDeck() {
-    if (state.filteredCards.length <= 1) return;
-    stopAutoplay();
-    for (let i = state.filteredCards.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [state.filteredCards[i], state.filteredCards[j]] = [
-        state.filteredCards[j],
-        state.filteredCards[i],
-      ];
-    }
-    state.currentIndex = 0;
-    state.isFlipped = false;
-    renderCard();
-    showToast("已隨機洗牌");
+    state.currentPage = Math.floor(state.currentIndex / PAGE_SIZE) + 1;
+    renderDetailCard();
   }
 
   // ==========================================================================
@@ -1258,7 +1591,7 @@
   function openErrataModal() {
     const card = getCurrentCard();
     if (!card) return;
-    stopAutoplay();
+    stopAllAudio();
     el.errataCardSummary.textContent = `${card.word}（${card.reading}）— id: ${card.id}`;
     el.errataNoteInput.value = "";
     el.errataModal.hidden = false;
@@ -1295,6 +1628,7 @@
       version: 2,
       exportedAt: new Date().toISOString(),
       progress: state.progress,
+      readingBookmarks: state.readingBookmarks,
       prefs: state.prefs,
       daily: state.daily,
       errata: state.errata,
@@ -1321,6 +1655,10 @@
           state.daily.ids = Array.from(new Set([...state.daily.ids, ...parsed.daily.ids.filter((x) => typeof x === "string")]));
           saveDaily();
         }
+        if (parsed.readingBookmarks && typeof parsed.readingBookmarks === "object" && !Array.isArray(parsed.readingBookmarks)) {
+          state.readingBookmarks = { ...state.readingBookmarks, ...parsed.readingBookmarks };
+          saveReadingBookmarks();
+        }
         if (Array.isArray(parsed.errata)) {
           state.errata = parsed.errata;
           saveErrata();
@@ -1344,10 +1682,51 @@
   // ==========================================================================
   // 事件綁定
   // ==========================================================================
-  function bindEvents() {
+function bindEvents() {
     el.btnThemeToggle.addEventListener("click", () => {
       const current = document.documentElement.getAttribute("data-theme") || "light";
       applyTheme(current === "dark" ? "light" : "dark");
+    });
+
+    // 視圖切換：首頁 ↔ 列表 ↔ 詳情
+    el.btnBackHome.addEventListener("click", () => {
+      stopAllAudio();
+      closeStatusPopover();
+      renderLevelCards();
+      switchView("home");
+    });
+
+    el.btnBackToList.addEventListener("click", () => {
+      stopAllAudio();
+      const card = getCurrentCard();
+      switchView("list");
+      renderList();
+      if (card) {
+        requestAnimationFrame(() => scrollToCardInList(card.id, { highlight: false }));
+      }
+    });
+
+    el.btnQuizMode.addEventListener("click", () => {
+      if (!state.filteredCards.length) return;
+      stopAllAudio();
+      const startIdx = Math.min(
+        Math.max(0, (state.currentPage - 1) * PAGE_SIZE),
+        state.filteredCards.length - 1
+      );
+      state.currentIndex = startIdx;
+      switchView("detail");
+      renderDetailCard();
+    });
+
+    // 列表搜尋（簡易防抖，避免輸入法組字時頻繁重繪）
+    let searchTimer = null;
+    el.searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.searchQuery = el.searchInput.value;
+        applyFilter();
+        renderList();
+      }, 150);
     });
 
     el.filterGroup.addEventListener("click", (e) => {
@@ -1355,54 +1734,91 @@
       if (!pill || !pill.dataset.filter) return;
       state.filter = pill.dataset.filter;
       applyFilter();
+      renderList();
     });
 
-    el.toggleAutoplay.addEventListener("click", toggleAutoplay);
+    el.btnJumpBookmark.addEventListener("click", jumpToReadingBookmark);
 
-    for (const btn of [el.btnPlayWord, el.btnPlayWordBack]) {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        speakCurrentWord();
-      });
-    }
+    el.btnResetFilter.addEventListener("click", () => {
+      state.filter = "all";
+      state.searchQuery = "";
+      el.searchInput.value = "";
+      applyFilter();
+      renderList();
+    });
+
+    el.btnDetailResetFilter.addEventListener("click", () => {
+      state.filter = "all";
+      state.searchQuery = "";
+      el.searchInput.value = "";
+      applyFilter();
+      renderDetailCard();
+    });
+
+    // 列表四態狀態小選單
+    el.statusPopover.addEventListener("click", (e) => {
+      const item = e.target.closest(".status-popover-item");
+      if (!item || !item.dataset.popoverStatus || !state.activeStatusCardId) return;
+      const cardId = state.activeStatusCardId;
+      const status = item.dataset.popoverStatus;
+      setCardStatus(cardId, status);
+      const label = STATUS_META[status]?.label || item.textContent.trim();
+      showToast(`已標記為「${label}」`);
+      closeStatusPopover();
+
+      if (state.filter !== "all" && state.filter !== "bookmarked" && status !== state.filter) {
+        applyFilter({ keepPosition: false, preservePage: true });
+        renderList();
+      } else {
+        for (const btn of el.wordList.querySelectorAll(".status-circle-btn")) {
+          if (btn.dataset.cardId === cardId) {
+            applyStatusCircleUI(btn, status);
+            break;
+          }
+        }
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (el.statusPopover.hidden) return;
+      if (!e.target.closest("#statusPopover") && !e.target.closest(".status-circle-btn")) {
+        closeStatusPopover();
+      }
+    });
+
+    window.addEventListener("resize", closeStatusPopover);
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!el.statusPopover.hidden) closeStatusPopover();
+      },
+      { passive: true }
+    );
+
+    // 詳情卡發音與收藏
+    el.btnPlayWordBack.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const card = getCurrentCard();
+      if (card) speakWord(card);
+    });
 
     el.btnPlayExample.addEventListener("click", (e) => {
       e.stopPropagation();
-      speakCurrentExample();
+      const card = getCurrentCard();
+      if (card) speakExample(card);
     });
 
-    for (const btn of [el.btnBookmark, el.btnBookmarkBack]) {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const card = getCurrentCard();
-        if (card) toggleBookmark(card.id);
-      });
-    }
-
-    // 點擊卡片翻面（排除按鈕與觸控滑動剛結束的狀況）
-    el.flashcard.addEventListener("click", (e) => {
-      if (state.swipeTriggered) {
-        state.swipeTriggered = false;
-        return;
-      }
-      if (e.target.closest("button")) return;
-      flipCard();
+    el.btnBookmarkBack.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const card = getCurrentCard();
+      if (card) toggleBookmark(card.id);
     });
 
-    el.flashcard.addEventListener("keydown", (e) => {
-      if (e.key === " " || e.key === "Enter") {
-        if (e.target.closest("button")) return;
-        e.preventDefault();
-        flipCard();
-      }
-    });
-
-    // 觸控左右滑動手勢（區分點擊與滑動閾值）
+    // 詳情卡左右滑動切換單字
     el.cardStage.addEventListener(
       "touchstart",
       (e) => {
-        if (e.touches.length !== 1) return;
-        state.swipeTriggered = false;
+        if (state.view !== "detail" || e.touches.length !== 1) return;
         state.touchStart = {
           x: e.touches[0].clientX,
           y: e.touches[0].clientY,
@@ -1414,17 +1830,13 @@
     el.cardStage.addEventListener(
       "touchend",
       (e) => {
-        if (!state.touchStart || e.changedTouches.length !== 1) return;
+        if (state.view !== "detail" || !state.touchStart || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - state.touchStart.x;
         const dy = e.changedTouches[0].clientY - state.touchStart.y;
         state.touchStart = null;
 
         if (Math.abs(dx) >= SWIPE_THRESHOLD_X && Math.abs(dx) > Math.abs(dy) * SWIPE_RATIO) {
-          state.swipeTriggered = true;
           goToOffset(dx < 0 ? 1 : -1);
-          setTimeout(() => {
-            state.swipeTriggered = false;
-          }, 120);
         }
       },
       { passive: true }
@@ -1432,29 +1844,30 @@
 
     // 桌面鍵盤快捷鍵
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!el.statusPopover.hidden) closeStatusPopover();
+        else if (!el.errataModal.hidden) el.errataModal.hidden = true;
+        else if (!el.settingsModal.hidden) el.settingsModal.hidden = true;
+        return;
+      }
+      if (state.view !== "detail") return;
       if (!el.settingsModal.hidden || !el.errataModal.hidden) return;
-      if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
       if (e.key === "ArrowRight") goToOffset(1);
       else if (e.key === "ArrowLeft") goToOffset(-1);
     });
 
-    el.btnPrev.addEventListener("click", () => goToOffset(-1));
-    el.btnNext.addEventListener("click", () => goToOffset(1));
-    el.btnFlip.addEventListener("click", flipCard);
-    el.btnShuffle.addEventListener("click", shuffleDeck);
-    el.btnResetFilter.addEventListener("click", () => {
-      state.filter = "all";
-      applyFilter();
-    });
-
+    // 詳情卡底部四態狀態列
     for (const btn of el.statusBtns) {
       btn.addEventListener("click", () => {
         const card = getCurrentCard();
         if (!card) return;
-        setCardStatus(card.id, btn.dataset.status);
-        showToast(`已標記為「${btn.textContent}」`);
-        if (state.filter !== "all" && state.filter !== "bookmarked" && btn.dataset.status !== state.filter) {
-          applyFilter();
+        const status = btn.dataset.status;
+        setCardStatus(card.id, status);
+        showToast(`已標記為「${btn.textContent.trim()}」`);
+        if (state.filter !== "all" && state.filter !== "bookmarked" && status !== state.filter) {
+          applyFilter({ keepPosition: true, preservePage: true });
+          renderDetailCard();
         }
       });
     }
@@ -1538,7 +1951,8 @@
   function init() {
     initTheme();
     loadStorage();
-    renderLevelTabs();
+    renderLevelCards();
+    switchView("home");
     renderDailyGoal();
     bindEvents();
     registerServiceWorker();

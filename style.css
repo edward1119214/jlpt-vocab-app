@@ -1122,3 +1122,616 @@ textarea {
     margin: 0 4px;
   }
 }
+
+/* ==========================================================================
+ * v3.0.0 三視圖改版樣式（首頁 / 分頁總表 / 手機單屏詳情卡）
+ * ========================================================================== */
+
+/* 共用：已掌握進度條與小型圖示發音按鈕 */
+.progress-fill.is-mastered {
+  background: var(--status-mastered);
+}
+
+.audio-btn-icon {
+  margin-top: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+/* 視圖容器 */
+#homeView,
+#listView,
+#detailView {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- 1. 首頁級數卡片 ---------- */
+#homeLevelGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.home-level-card {
+  text-align: left;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.home-level-card.is-enabled:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-card);
+  transform: translateY(-1px);
+}
+
+.home-level-card.is-disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.home-level-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-level-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.home-level-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+}
+
+.home-level-badge.is-ready {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.home-level-meta {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.home-level-progress {
+  height: 7px;
+}
+
+.home-level-bookmark {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* ---------- 2. 列表搜尋、書籤跳轉、分頁 ---------- */
+#searchInput {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  font-size: 0.92rem;
+}
+
+#searchInput:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+#bookmarkJumpBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#listResultMeta {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+#paginationTop,
+#paginationBottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.page-select {
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+}
+
+/* ---------- 3. 連續單字列表列 ---------- */
+#wordList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.word-row {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.2s ease;
+}
+
+.word-row:hover {
+  border-color: var(--border-strong);
+}
+
+@keyframes bookmark-flash {
+  0% {
+    background-color: var(--accent-soft);
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  100% {
+    background-color: var(--bg-surface);
+    box-shadow: none;
+  }
+}
+
+.word-row.is-bookmark-flash {
+  animation: bookmark-flash 2s ease-out;
+}
+
+.row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row-index {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-pos {
+  font-size: 0.74rem;
+  padding: 1px 7px;
+}
+
+.row-cross {
+  font-size: 0.72rem;
+  padding: 1px 7px;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.row-star-btn {
+  font-size: 1.25rem;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.status-circle-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--status-new);
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.status-circle-btn.is-new {
+  border-color: var(--status-new);
+  background: transparent;
+}
+
+.status-circle-btn.is-learning {
+  border-color: var(--status-learning);
+  background: radial-gradient(circle, var(--status-learning) 0 42%, var(--status-learning-soft) 43%);
+}
+
+.status-circle-btn.is-familiar {
+  border-color: var(--status-familiar);
+  background: radial-gradient(circle, var(--status-familiar) 0 58%, var(--status-familiar-soft) 59%);
+}
+
+.status-circle-btn.is-mastered {
+  border-color: var(--status-mastered);
+  background: var(--status-mastered);
+}
+
+.row-bookmark-btn {
+  border: none;
+  background: transparent;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 1.05rem;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  filter: grayscale(1);
+  opacity: 0.35;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.row-bookmark-btn[aria-pressed="true"] {
+  filter: none;
+  opacity: 1;
+}
+
+.row-word-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row-word {
+  font-family: var(--font-ja);
+  font-size: 1.38rem;
+  font-weight: 700;
+  line-height: 1.55;
+  letter-spacing: 0.04em;
+  word-break: break-word;
+}
+
+.row-word rt {
+  font-size: 0.48em;
+}
+
+.row-meaning {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+.row-example {
+  border-top: 1px dashed var(--border-color);
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.row-example-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row-example-ja {
+  font-family: var(--font-ja);
+  font-size: 0.92rem;
+  line-height: 1.85;
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.row-example-ja rt {
+  font-size: 0.56em;
+}
+
+.row-example-zh {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* ---------- 4. 四態記憶狀態 Popover（彈出小選單） ---------- */
+#statusPopover {
+  position: fixed;
+  z-index: 150;
+  min-width: 132px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-modal);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.status-popover-item {
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-popover-item:hover {
+  background: var(--bg-surface-muted);
+}
+
+.status-popover-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---------- 5. 詳情卡模式（手機免捲動單屏排版） ---------- */
+.app-shell.is-detail-mode {
+  min-height: 100dvh;
+  padding: 10px 12px 12px;
+  gap: 8px;
+}
+
+.app-shell.is-detail-mode .topbar,
+.app-shell.is-detail-mode .goal-card,
+.app-shell.is-detail-mode .notice-banner {
+  display: none;
+}
+
+#detailView {
+  flex: 1;
+}
+
+#detailView .card-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell.is-detail-mode .flashcard {
+  min-height: 0;
+  padding: 14px 16px;
+  cursor: default;
+  user-select: text;
+}
+
+.app-shell.is-detail-mode .back-top-row {
+  padding-bottom: 8px;
+  row-gap: 6px;
+}
+
+.app-shell.is-detail-mode .back-word {
+  font-size: clamp(1.45rem, 6vw, 1.8rem);
+  line-height: 1.45;
+}
+
+.app-shell.is-detail-mode .back-section {
+  margin-top: 9px;
+}
+
+.app-shell.is-detail-mode .back-meaning-block {
+  padding-bottom: 8px;
+}
+
+.app-shell.is-detail-mode .meaning-zh {
+  font-size: 1.12rem;
+  line-height: 1.38;
+}
+
+.app-shell.is-detail-mode .example-ja {
+  font-size: 0.96rem;
+  line-height: 1.75;
+  letter-spacing: 0.03em;
+}
+
+.app-shell.is-detail-mode .example-zh {
+  font-size: 0.88rem;
+  margin-top: 3px;
+  line-height: 1.45;
+}
+
+.app-shell.is-detail-mode .back-nuance-block {
+  padding: 7px 10px;
+}
+
+.app-shell.is-detail-mode .core-nuance-text {
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.app-shell.is-detail-mode .collocation-list {
+  gap: 4px;
+  padding-left: 16px;
+}
+
+.app-shell.is-detail-mode .collocation-item {
+  font-size: 0.88rem;
+  line-height: 1.65;
+  letter-spacing: 0.02em;
+}
+
+.app-shell.is-detail-mode .collocation-ja {
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.app-shell.is-detail-mode .collocation-zh {
+  font-size: 0.85rem;
+}
+
+.app-shell.is-detail-mode .card-bottom-notes {
+  margin-top: 10px;
+  padding-top: 0;
+}
+
+.app-shell.is-detail-mode .note-confusable {
+  padding: 7px 10px;
+}
+
+.app-shell.is-detail-mode .confusable-text {
+  font-size: 0.84rem;
+  line-height: 1.42;
+}
+
+#detailView .status-controls {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+#detailView .status-btn {
+  padding: 8px 6px;
+  font-size: 0.84rem;
+}
+
+/* ---------- 6. 手機窄螢幕微調 ---------- */
+@media (max-width: 480px) {
+  #homeLevelGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .word-row {
+    padding: 11px 12px;
+  }
+
+  .row-word {
+    font-size: 1.28rem;
+  }
+
+  .app-shell.is-detail-mode {
+    padding: 8px 10px 10px;
+  }
+
+  .app-shell.is-detail-mode .flashcard {
+    padding: 12px 13px;
+  }
+}
+
+/* ---------- 補充：頂部工具列與狀態小圓點 ---------- */
+.list-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn-sm {
+  width: 34px;
+  height: 34px;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.list-level-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.list-topbar #searchInput {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.quiz-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bookmark-jump-btn {
+  white-space: nowrap;
+}
+
+.list-result-meta {
+  margin-left: auto;
+}
+
+.detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-back-btn {
+  white-space: nowrap;
+}
+
+.detail-index-text {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid transparent;
+}
+
+.status-dot.is-new {
+  border-color: var(--status-new);
+  background: transparent;
+}
+
+.status-dot.is-learning {
+  border-color: var(--status-learning);
+  background: var(--status-learning);
+}
+
+.status-dot.is-familiar {
+  border-color: var(--status-familiar);
+  background: var(--status-familiar);
+}
+
+.status-dot.is-mastered {
+  border-color: var(--status-mastered);
+  background: var(--status-mastered);
+}

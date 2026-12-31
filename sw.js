@@ -3,7 +3,7 @@
  * 單字 JSON（./data/*.json）：Network-First，離線時退回快取
  */
 
-const CACHE_VERSION = "v2.4.0";
+const CACHE_VERSION = "v3.0.0";
 const STATIC_CACHE = `jlpt-vocab-static-${CACHE_VERSION}`;
 const DATA_CACHE = `jlpt-vocab-data-${CACHE_VERSION}`;
 
