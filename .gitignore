@@ -1,0 +1,24 @@
+# Environment / Secrets
+.env
+.env.*
+!.env.example
+
+# Raw downloaded open-source datasets
+raw_sources/
+
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.zip
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
+
+scripts/__pycache__/
+data/*_old_backup.json
+data/*_failed.json

@@ -1,0 +1,1124 @@
+/* ==========================================================================
+ * 主題配色變數區（集中管理，方便日後直接替換對齊 nihongo-news）
+ * ========================================================================== */
+:root {
+  /* 背景與表面 */
+  --bg-page: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #eef2f6;
+  --bg-elevated: #ffffff;
+
+  /* 文字 */
+  --text-primary: #17202e;
+  --text-secondary: #4e5d73;
+  --text-muted: #7b889c;
+  --text-on-accent: #ffffff;
+
+  /* 邊框與陰影 */
+  --border-color: #dce2ea;
+  --border-strong: #c2ccd9;
+  --shadow-card: 0 10px 28px rgba(23, 32, 46, 0.08), 0 2px 6px rgba(23, 32, 46, 0.04);
+  --shadow-modal: 0 18px 48px rgba(15, 23, 42, 0.22);
+
+  /* 主強調色 */
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #e8f0fe;
+
+  /* 狀態色 */
+  --status-new: #64748b;
+  --status-new-soft: #f1f5f9;
+  --status-learning: #d97706;
+  --status-learning-soft: #fef3c7;
+  --status-mastered: #059669;
+  --status-mastered-soft: #d1fae5;
+  --status-familiar: #0284c7;
+  --status-familiar-soft: #e0f2fe;
+
+  /* 特殊標籤與語感區 */
+  --badge-cross-bg: #ede9fe;
+  --badge-cross-text: #5b21b6;
+  --badge-star: #eab308;
+  --nuance-bg: #f1f5fb;
+  --nuance-border: #bfdbfe;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --warning-bg: #fffbeb;
+  --warning-border: #fcd34d;
+  --warning-text: #92400e;
+  /* 目標單字高亮 */
+  --highlight-bg: #dbeafe;
+  --highlight-text: #1e40af;
+  --target-highlight: #b45309;
+  --target-highlight-line: #d97706;
+
+  /* 版面與圓角 */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-ja: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Meiryo", sans-serif;
+}
+
+/* 深色模式：透過 html[data-theme="dark"] 切換 */
+html[data-theme="dark"] {
+  --bg-page: #0f141c;
+  --bg-surface: #171f2c;
+  --bg-surface-muted: #202a3b;
+  --bg-elevated: #1b2433;
+
+  --text-primary: #eef2f7;
+  --text-secondary: #b1bdd0;
+  --text-muted: #7f8ea5;
+  --text-on-accent: #ffffff;
+
+  --border-color: #293548;
+  --border-strong: #394860;
+  --shadow-card: 0 12px 30px rgba(0, 0, 0, 0.36);
+  --shadow-modal: 0 20px 54px rgba(0, 0, 0, 0.55);
+
+  --accent: #60a5fa;
+  --accent-hover: #3b82f6;
+  --accent-soft: rgba(96, 165, 250, 0.16);
+
+  --status-new: #94a3b8;
+  --status-new-soft: rgba(148, 163, 184, 0.14);
+  --status-learning: #fbbf24;
+  --status-learning-soft: rgba(251, 191, 36, 0.16);
+  --status-mastered: #34d399;
+  --status-mastered-soft: rgba(52, 211, 153, 0.16);
+  --status-familiar: #38bdf8;
+  --status-familiar-soft: rgba(56, 189, 248, 0.16);
+
+  --badge-cross-bg: rgba(167, 139, 250, 0.18);
+  --badge-cross-text: #c4b5fd;
+  --badge-star: #facc15;
+  --nuance-bg: rgba(96, 165, 250, 0.09);
+  --nuance-border: rgba(96, 165, 250, 0.35);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --warning-bg: rgba(245, 158, 11, 0.12);
+  --warning-border: rgba(245, 158, 11, 0.45);
+  --warning-text: #fde68a;
+  --highlight-bg: rgba(96, 165, 250, 0.22);
+  --highlight-text: #bfdbfe;
+  --target-highlight: #fbbf24;
+  --target-highlight-line: #fbbf24;
+}
+
+/* ==========================================================================
+ * 基礎重設與共用版面
+ * ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* 全域確保 hidden 屬性不會被 display: flex / grid / inline-flex 覆蓋 */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app-shell {
+  max-width: 720px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 14px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ==========================================================================
+ * 振假名 <ruby> 排版
+ * ========================================================================== */
+ruby {
+  ruby-position: over;
+  ruby-align: center;
+}
+
+rt {
+  font-family: var(--font-ja);
+  font-weight: 500;
+  color: var(--text-secondary);
+  line-height: 1.1;
+  letter-spacing: 0;
+  user-select: none;
+}
+
+.word-main rt {
+  font-size: 0.34em;
+}
+
+.back-word rt {
+  font-size: 0.46em;
+}
+
+.example-ja rt {
+  font-size: 0.54em;
+}
+
+.collocation-ja rt {
+  font-size: 0.56em;
+}
+
+/* 目標單字高亮（以 border-bottom 繪製連續底線，避免 <ruby> 斷線或錯位） */
+.target-highlight {
+  color: var(--target-highlight);
+  font-weight: 700;
+  border-bottom: 2px solid var(--target-highlight-line);
+  padding-bottom: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.target-highlight rt {
+  color: var(--target-highlight);
+}
+
+/* ==========================================================================
+ * 頂部列
+ * ========================================================================== */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-family: var(--font-ja);
+  font-weight: 700;
+  font-size: 1.2rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.data-badge {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  display: grid;
+  place-items: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-btn:hover {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-strong);
+}
+
+/* ==========================================================================
+ * 級別選單
+ * ========================================================================== */
+.level-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.level-tab {
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.level-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.level-tab:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.level-tab-tag {
+  font-size: 0.68rem;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+/* ==========================================================================
+ * 每日目標進度條
+ * ========================================================================== */
+.goal-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+}
+
+.goal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  margin-bottom: 7px;
+}
+
+.goal-label {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.goal-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.progress-track {
+  height: 8px;
+  background: var(--bg-surface-muted);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* ==========================================================================
+ * 通知橫幅（含明確 [hidden] 保護，避免空白橘黃框）
+ * ========================================================================== */
+.notice-banner {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-text);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.notice-banner[hidden] {
+  display: none;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ==========================================================================
+ * 篩選與控制列
+ * ========================================================================== */
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.filter-group,
+.toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.pill {
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pill-count {
+  font-size: 0.74rem;
+  opacity: 0.8;
+}
+
+.toggle-chip {
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  padding: 5px 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.chip-autoplay[aria-pressed="true"] {
+  background: var(--status-mastered-soft);
+  border-color: var(--status-mastered);
+  color: var(--status-mastered);
+}
+
+/* ==========================================================================
+ * 閃卡區域
+ * ========================================================================== */
+.main-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.deck-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.deck-meta-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.card-stage {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.flashcard {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  min-height: 360px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  outline: none;
+}
+
+.flashcard:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-card);
+}
+
+.card-face {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.badge-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.level-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}
+
+.level-badge.cross-level {
+  background: var(--badge-cross-bg);
+  color: var(--badge-cross-text);
+}
+
+.star-btn {
+  border: none;
+  background: transparent;
+  font-size: 1.45rem;
+  line-height: 1;
+  color: var(--text-muted);
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.star-btn[aria-pressed="true"] {
+  color: var(--badge-star);
+}
+
+/* 正面中央排版 */
+.front-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 26px 0 22px;
+  gap: 12px;
+}
+
+.word-main {
+  font-family: var(--font-ja);
+  font-size: clamp(2.15rem, 8.2vw, 3.35rem);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+
+.word-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.pos-tag {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  background: var(--bg-surface-muted);
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+.card-hint {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* 背面內容（嚴格依 1→6 順序排列） */
+.back-top-row {
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.back-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.back-header-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.back-word {
+  font-family: var(--font-ja);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.65;
+  letter-spacing: 0.06em;
+}
+
+.back-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.back-section {
+  margin-top: 14px;
+}
+
+.back-meaning-block {
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.meaning-zh {
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.example-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.example-ja {
+  font-family: var(--font-ja);
+  font-size: 1.08rem;
+  line-height: 2.0;
+  letter-spacing: 0.06em;  /* ← 新增；若想更寬可調到 0.1em～0.12em */
+}
+
+.example-zh {
+  font-size: 0.98rem;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+/* 核心語感（例句與搭配詞之間） */
+.back-nuance-block {
+  background: var(--nuance-bg);
+  border-left: 3px solid var(--nuance-border);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 9px 12px;
+}
+
+.core-nuance-text {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  line-height: 1.62;
+}
+
+/* 常見搭配詞（1～3 個） */
+.collocation-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.collocation-item {
+  font-size: 1.08rem;      /* ← 原本 0.92rem，改與 .example-ja 相同 */
+  line-height: 2.0;        /* ← 原本 1.85 */
+  letter-spacing: 0.06em;  /* ← 新增，與例句一致 */
+  color: var(--text-secondary);
+}
+
+.collocation-ja {
+  font-family: var(--font-ja);
+  font-size: 1.02rem;
+  line-height: 2.2;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+/* 目標單字高亮（例句與常見搭配詞共用） */
+.target-highlight {
+  background-color: var(--highlight-bg);
+  color: var(--highlight-text);
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.target-highlight rt {
+  font-weight: 400;
+}
+.collocation-sep {
+  margin: 0 5px;
+  color: var(--text-muted);
+}
+
+.collocation-zh {
+  font-size: 0.94rem;
+  color: var(--text-secondary);
+}
+
+/* 易混淆字（最底部，有值才顯示） */
+.card-bottom-notes {
+  margin-top: auto;
+  padding-top: 13px;
+}
+
+.note-confusable {
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+}
+
+.confusable-text {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+  line-height: 1.58;
+}
+
+/* ==========================================================================
+ * 按鈕樣式
+ * ========================================================================== */
+.audio-btn {
+  margin-top: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.audio-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.audio-btn-sm {
+  margin-top: 0;
+  padding: 4px 11px;
+  font-size: 0.78rem;
+}
+
+.audio-btn-xs {
+  margin-top: 0;
+  padding: 2px 9px;
+  font-size: 0.74rem;
+}
+
+.primary-btn,
+.secondary-btn {
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.primary-btn:hover {
+  background: var(--accent-hover);
+}
+
+.secondary-btn {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.secondary-btn:hover {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-strong);
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+
+.text-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 2px 4px;
+}
+
+.text-btn:hover {
+  text-decoration: underline;
+}
+
+.danger-text {
+  color: var(--danger);
+}
+
+.nav-controls {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 8px;
+}
+
+.status-controls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.status-btn {
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.status-new.active {
+  background: var(--status-new-soft);
+  border-color: var(--status-new);
+  color: var(--status-new);
+}
+
+.status-learning.active {
+  background: var(--status-learning-soft);
+  border-color: var(--status-learning);
+  color: var(--status-learning);
+}
+
+.status-familiar.active {
+  background: var(--status-familiar-soft);
+  border-color: var(--status-familiar);
+  color: var(--status-familiar);
+}
+
+.status-mastered.active {
+  background: var(--status-mastered-soft);
+  border-color: var(--status-mastered);
+  color: var(--status-mastered);
+}
+
+/* ==========================================================================
+ * 空狀態與頁尾
+ * ========================================================================== */
+.empty-state {
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 46px 20px;
+  text-align: center;
+}
+
+.empty-title {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.empty-desc {
+  margin: 0 0 16px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.app-footer {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.app-footer a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+ * Modal 與 Toast
+ * ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modal-panel {
+  width: min(560px, 100%);
+  max-height: 86vh;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-panel-sm {
+  width: min(440px, 100%);
+}
+
+.modal-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.modal-section h3 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+
+.modal-hint {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-row.end {
+  justify-content: flex-end;
+}
+
+.btn-row-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-header-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.section-header-inline h3 {
+  margin: 0;
+}
+
+.goal-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.goal-input-row input {
+  width: 110px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.field-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+textarea {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.errata-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.errata-item {
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 0.84rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.errata-item-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.errata-empty {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text-primary);
+  color: var(--bg-page);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-modal);
+  z-index: 200;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .app-shell {
+    padding: 10px 12px 24px;
+  }
+
+  .flashcard {
+    min-height: 330px;
+    padding: 16px;
+  }
+
+  .back-word {
+    font-size: 1.65rem;
+  }
+
+  .pos-tag {
+    font-size: 0.8rem;
+  }
+
+  .meaning-zh {
+    font-size: 1.2rem;
+  }
+
+  .example-ja {
+    font-size: 1.06rem;
+    line-height: 2.3;
+  }
+
+  .collocation-list {
+    padding-left: 16px;
+    gap: 8px;
+  }
+
+  .collocation-item {
+    font-size: 0.94rem;
+    line-height: 2.2;
+  }
+
+  .collocation-ja {
+    font-size: 0.98rem;
+    line-height: 2.2;
+  }
+
+  .collocation-sep {
+    margin: 0 4px;
+  }
+}

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" id="metaThemeColor" />
+  <meta name="description" content="JLPT 日文單字學習 Web PWA（N1 MVP），支援離線瀏覽、常駐振假名、語音朗讀與本機進度管理。" />
+  <title>JLPT 日文單字學習</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部導覽列 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">語</span>
+        <div>
+          <h1 class="brand-title">JLPT 單字學習</h1>
+          <span class="data-badge" id="dataSourceBadge">載入中...</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btnOpenSettings" aria-label="設定與資料備份" title="設定、備份與勘誤清單">
+          <span aria-hidden="true">⚙</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnThemeToggle" aria-label="切換明亮或深色模式" title="切換主題">
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 級別選單 -->
+    <nav class="level-bar" aria-label="JLPT 級別選擇">
+      <div class="level-tabs" id="levelTabs"></div>
+    </nav>
+
+    <!-- 每日目標進度條 -->
+    <section class="goal-card" aria-label="每日學習進度">
+      <div class="goal-header">
+        <span class="goal-label">今日目標進度</span>
+        <div class="goal-stats">
+          <span id="dailyCountText">0 / 20 字</span>
+          <button type="button" class="text-btn" id="btnEditGoal">調整目標</button>
+        </div>
+      </div>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0" id="dailyProgressBar">
+        <div class="progress-fill" id="dailyProgressFill" style="width: 0%;"></div>
+      </div>
+    </section>
+
+    <!-- 資料載入提示 / 切換示範資料區 -->
+    <div class="notice-banner" id="noticeBanner" hidden>
+      <div class="notice-text" id="noticeText"></div>
+      <div class="notice-actions" id="noticeActions"></div>
+    </div>
+
+    <!-- 篩選與連播工具列 -->
+    <section class="controls-bar" aria-label="篩選與播放控制">
+      <div class="filter-group" id="filterGroup" role="tablist" aria-label="記憶狀態篩選">
+        <button type="button" class="pill active" data-filter="all">全部 <span class="pill-count" id="countAll">0</span></button>
+        <button type="button" class="pill" data-filter="learning">只刷不熟 <span class="pill-count" id="countLearning">0</span></button>
+        <button type="button" class="pill" data-filter="familiar">只刷略懂 <span class="pill-count" id="countFamiliar">0</span></button>
+        <button type="button" class="pill" data-filter="new">未學 <span class="pill-count" id="countNew">0</span></button>
+        <button type="button" class="pill" data-filter="mastered">已掌握 <span class="pill-count" id="countMastered">0</span></button>
+        <button type="button" class="pill" data-filter="bookmarked">★ 收藏 <span class="pill-count" id="countBookmarked">0</span></button>
+      </div>
+
+      <div class="toggle-group">
+        <button type="button" class="toggle-chip chip-autoplay" id="toggleAutoplay" aria-pressed="false">▶ 自動連播</button>
+      </div>
+    </section>
+
+    <!-- 主閃卡區域 -->
+    <main class="main-area">
+      <div class="deck-meta">
+        <span id="cardIndexText">0 / 0</span>
+        <div class="deck-meta-actions">
+          <button type="button" class="text-btn" id="btnShuffle" title="隨機洗牌">洗牌</button>
+          <button type="button" class="text-btn" id="btnErrata" title="回報這張卡的勘誤">回報勘誤</button>
+        </div>
+      </div>
+
+      <!-- 卡片舞台（支援點擊翻面與左右滑動） -->
+      <div class="card-stage" id="cardStage">
+        <div class="empty-state" id="emptyState" hidden>
+          <p class="empty-title" id="emptyTitle">目前篩選條件沒有單字</p>
+          <p class="empty-desc" id="emptyDesc">請切換篩選模式或載入其他資料集。</p>
+          <button type="button" class="primary-btn" id="btnResetFilter">顯示全部單字</button>
+        </div>
+
+        <article class="flashcard" id="flashcard" tabindex="0" aria-label="單字閃卡，點擊或按空白鍵翻面">
+          <!-- 正面 -->
+          <div class="card-face card-front" id="cardFront">
+            <div class="card-top-row">
+              <div class="badge-group" id="frontBadges"></div>
+              <button type="button" class="star-btn" id="btnBookmark" aria-label="收藏此單字" aria-pressed="false" title="加入／移除收藏">☆</button>
+            </div>
+
+            <div class="front-center">
+              <div class="word-main" id="wordMain">—</div>
+              <div class="word-meta-line">
+                <span class="pos-tag" id="wordPos" hidden></span>
+              </div>
+              <button type="button" class="audio-btn" id="btnPlayWord" aria-label="朗讀單字發音">
+                <span aria-hidden="true">🔊</span> 單字發音
+              </button>
+            </div>
+
+            <div class="card-hint">點擊卡片或按空白鍵查看釋義・左右滑動換卡</div>
+          </div>
+
+          <!-- 背面（固定順序：單字資訊 → 釋義 → 例句 → 核心語感 → 常見搭配詞 → 易混淆字） -->
+          <div class="card-face card-back" id="cardBack" hidden>
+            <!-- 1. 單字本體 + 跨級別標籤 + 中文詞性 + 發音 + 收藏 -->
+            <div class="card-top-row back-top-row">
+              <div class="back-word" id="backWord">—</div>
+              <div class="back-top-actions">
+                <div class="back-meta-badges">
+                  <span class="level-badge" id="backLevelBadge" hidden></span>
+                  <span class="pos-tag" id="backPos" hidden></span>
+                  <button type="button" class="audio-btn audio-btn-xs" id="btnPlayWordBack" aria-label="朗讀單字發音">
+                    <span aria-hidden="true">🔊</span> 單字
+                  </button>
+                </div>
+                <button type="button" class="star-btn" id="btnBookmarkBack" aria-label="收藏此單字" aria-pressed="false" title="加入／移除收藏">☆</button>
+              </div>
+            </div>
+
+            <!-- 2. 釋義 -->
+            <div class="back-section back-meaning-block">
+              <div class="section-label">釋義</div>
+              <div class="meaning-zh" id="meaningZh">—</div>
+            </div>
+
+            <!-- 3. 例句（僅 2 行：含振假名日文句 + 中文翻譯） -->
+            <div class="back-section back-example-block">
+              <div class="example-header">
+                <span class="section-label">例句</span>
+                <button type="button" class="audio-btn audio-btn-sm" id="btnPlayExample" aria-label="朗讀例句發音">
+                  <span aria-hidden="true">🔊</span> 例句發音
+                </button>
+              </div>
+              <div class="example-ja" id="exampleJa">—</div>
+              <div class="example-zh" id="exampleZh">—</div>
+            </div>
+
+            <!-- 4. 核心語感 -->
+            <div class="back-section back-nuance-block" id="coreNuanceBlock" hidden>
+              <div class="section-label">核心語感</div>
+              <p class="core-nuance-text" id="coreNuanceText"></p>
+            </div>
+
+            <!-- 5. 常見搭配詞 -->
+            <div class="back-section back-collocations-block" id="collocationsBlock" hidden>
+              <div class="section-label">常見搭配詞</div>
+              <ul class="collocation-list" id="collocationList"></ul>
+            </div>
+
+            <!-- 6. 易混淆字（最底部，有值才顯示） -->
+            <div class="card-bottom-notes" id="confusablesBlock" hidden>
+              <div class="note-confusable">
+                <div class="section-label">易混淆字</div>
+                <p class="confusable-text" id="confusableText"></p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- 翻卡與導覽按鈕 -->
+      <div class="nav-controls">
+        <button type="button" class="secondary-btn" id="btnPrev" aria-label="上一張">← 上一張</button>
+        <button type="button" class="primary-btn flip-btn" id="btnFlip">翻面查看</button>
+        <button type="button" class="secondary-btn" id="btnNext" aria-label="下一張">下一張 →</button>
+      </div>
+
+      <!-- 三態記憶標記 -->
+      <div class="status-controls" role="group" aria-label="標記記憶狀態">
+        <button type="button" class="status-btn status-new" data-status="new">未學</button>
+        <button type="button" class="status-btn status-learning" data-status="learning">不熟</button>
+        <button type="button" class="status-btn status-familiar" data-status="familiar">略懂</button>
+        <button type="button" class="status-btn status-mastered" data-status="mastered">已掌握</button>
+      </div>
+    </main>
+
+    <!-- 頁尾授權標註 -->
+    <footer class="app-footer">
+      <p>
+        資料來源：
+        <a href="https://github.com/evanclan/OpenJLPT" target="_blank" rel="noopener noreferrer">OpenJLPT</a>
+        （<strong>CC BY-SA 4.0</strong>）；跨級別比對參考
+        <a href="https://github.com/jamsinclair/open-anki-jlpt-decks" target="_blank" rel="noopener noreferrer">open-anki-jlpt-decks</a>。
+      </p>
+    </footer>
+  </div>
+
+  <!-- 設定／備份／勘誤清單彈窗 -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">設定、資料備份與勘誤清單</h2>
+        <button type="button" class="icon-btn" id="btnCloseSettings" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-section">
+          <h3>資料來源</h3>
+          <p class="modal-hint" id="modalDataSourceInfo">目前載入：-</p>
+          <div class="btn-row">
+            <button type="button" class="secondary-btn" id="btnUseOfficial">讀取正式字庫 (n1.json)</button>
+            <button type="button" class="secondary-btn" id="btnUseSample">切換示範字庫 (n1_sample.json)</button>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <h3>每日目標字數</h3>
+          <p class="modal-hint">僅計算當日標記為「不熟」或「已掌握」的不重複單字數；改回「未學」會自當日計數移除。</p>
+          <div class="goal-input-row">
+            <input type="number" id="inputDailyGoal" min="1" max="500" value="20" />
+            <button type="button" class="primary-btn" id="btnSaveGoal">儲存目標</button>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <h3>學習進度備份（本機 localStorage）</h3>
+          <div class="btn-row">
+            <button type="button" class="secondary-btn" id="btnExportProgress">匯出進度 JSON</button>
+            <label class="secondary-btn file-btn">
+              匯入進度 JSON
+              <input type="file" id="inputImportProgress" accept=".json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <div class="section-header-inline">
+            <h3>待勘誤清單（<span id="errataCount">0</span>）</h3>
+            <div class="btn-row-compact">
+              <button type="button" class="secondary-btn btn-sm" id="btnExportErrata">匯出 errata_report.json</button>
+              <button type="button" class="text-btn danger-text" id="btnClearErrata">清空</button>
+            </div>
+          </div>
+          <ul class="errata-list" id="errataList"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 回報勘誤彈窗 -->
+  <div class="modal-backdrop" id="errataModal" hidden>
+    <div class="modal-panel modal-panel-sm" role="dialog" aria-modal="true" aria-labelledby="errataModalTitle">
+      <div class="modal-header">
+        <h2 id="errataModalTitle">回報勘誤</h2>
+        <button type="button" class="icon-btn" id="btnCloseErrata" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint" id="errataCardSummary">-</p>
+        <label class="field-label" for="errataNoteInput">勘誤備註（例如讀音、釋義、例句翻譯建議）</label>
+        <textarea id="errataNoteInput" rows="4" placeholder="請簡述發現的問題或建議修正內容..."></textarea>
+        <div class="btn-row end">
+          <button type="button" class="secondary-btn" id="btnCancelErrata">取消</button>
+          <button type="button" class="primary-btn" id="btnSubmitErrata">加入待勘誤清單</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量 Toast 通知 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
